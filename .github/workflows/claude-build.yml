@@ -1,0 +1,58 @@
+# ADSP 31011 Week 9: hand a story to Claude.
+#
+# Drag a story card to In Progress and add the label  claude  .
+# Claude reads the story and its acceptance criteria, writes the code AND the tests on a branch,
+# runs lint + tests, and opens a pull request that says "Closes #N".
+# From there it's the normal loop: CI on the PR -> a HUMAN reviews and merges -> dev -> a HUMAN approves prod.
+# Claude never merges, never approves a deploy, and never edits the workflows.
+#
+# Needs (once per repo):
+#   1. The Claude GitHub App installed on this repo: https://github.com/apps/claude
+#      (its token is what lets Claude's PR trigger CI; PRs made with the default GITHUB_TOKEN don't)
+#   2. A repo secret: ANTHROPIC_API_KEY  (or CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`)
+name: claude-build
+
+on:
+  issues:
+    types: [labeled]
+
+jobs:
+  build:
+    if: github.event.label.name == 'claude' && contains(github.event.issue.labels.*.name, 'type:story')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r lab9_portal/requirements-dev.txt
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: claude
+          track_progress: true
+          prompt: |
+            You are the engineer who just picked up issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+            Title: ${{ github.event.issue.title }}
+            Read the issue body: it has a user story, acceptance criteria and a Definition of Done.
+            Read CLAUDE.md first and follow it.
+
+            Do this, in order:
+            1. Create a branch named claude/${{ github.event.issue.number }}-<short-slug>.
+            2. Implement the story in lab9_portal/ only. Keep the change small.
+            3. Turn every acceptance criterion into a test in lab9_portal/tests/test_app.py.
+            4. Run: ruff check lab9_portal  and  python -m pytest -q lab9_portal/tests . Fix until both pass.
+            5. Commit with the message "<title> (#${{ github.event.issue.number }})" and push the branch.
+            6. Open a pull request with gh pr create. Body: a two-line summary, the acceptance criteria as a
+               checklist, and the line "Closes #${{ github.event.issue.number }}".
+            Never edit anything under .github/. Never merge. Never approve a deployment.
+          claude_args: |
+            --max-turns 30
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git:*),Bash(gh pr create:*),Bash(gh issue view:*),Bash(ruff:*),Bash(python -m pytest:*),Bash(pip install:*)"

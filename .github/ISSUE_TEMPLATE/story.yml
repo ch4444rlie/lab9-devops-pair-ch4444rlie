@@ -1,0 +1,27 @@
+name: User story
+description: Something a user needs, small enough to finish in one sprint
+labels: ["type:story"]
+body:
+  - type: input
+    id: as_a
+    attributes: { label: "As a ...", placeholder: "CTA planner" }
+    validations: { required: true }
+  - type: input
+    id: want
+    attributes: { label: "I want ...", placeholder: "weekday ridership by station refreshed by 7 AM" }
+    validations: { required: true }
+  - type: input
+    id: so_that
+    attributes: { label: "So that ...", placeholder: "I can move buses before the morning peak" }
+    validations: { required: true }
+  - type: textarea
+    id: ac
+    attributes:
+      label: Acceptance criteria
+      description: Given / When / Then. How will we know it's done?
+      value: |
+        - [ ] Given ... When ... Then ...
+    validations: { required: true }
+  - type: dropdown
+    id: points
+    attributes: { label: Story points, options: ["1", "2", "3", "5", "8"] }
