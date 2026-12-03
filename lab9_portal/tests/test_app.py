@@ -61,3 +61,20 @@ def test_only_owner_and_steward_read_audit():
     c2 = client()
     login(c2, "sam")
     assert c2.get("/audit").status_code == 200
+
+
+def test_csv_export_eu_analyst_gets_only_eu_rows_masked():
+    c = client()
+    login(c, "eva")
+    r = c.get("/export.csv")
+    assert r.status_code == 200 and r.mimetype == "text/csv"
+    text = r.data.decode()
+    lines = text.strip().splitlines()
+    assert lines[0] == "id,name,email,region,lifetime_value"
+    assert len(lines) == 5 and all(",EU," in line for line in lines[1:])
+    assert "a***@example.ie" in text and "aoife.m@example.ie" not in text
+
+
+def test_csv_export_requires_login():
+    r = client().get("/export.csv")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]

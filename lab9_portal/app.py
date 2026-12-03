@@ -9,11 +9,13 @@ Four users, two access-control ideas from tonight's governance half:
   ABAC  - an EU analyst only sees EU rows: a policy on USER and DATA attributes
 Every page shows which container served it, so you can watch replicas take turns.
 """
+import csv
 import datetime
+import io
 import os
 import socket
 from functools import wraps
-from flask import Flask, request, session, redirect, url_for, render_template_string
+from flask import Flask, Response, request, session, redirect, url_for, render_template_string
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "week8-demo-only")
@@ -95,7 +97,7 @@ def home():
     table = "<table><tr><th>id</th><th>name</th><th>email</th><th>region</th><th>lifetime value</th></tr>" + "".join(
         f"<tr><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td>${r[4]:.2f}</td></tr>" for r in rows) + "</table>"
     body = (f"<p>Logged in as <b>{u}</b>, {a['title']} &middot; role <b>{a['role']}</b>, region <b>{a['region']}</b> "
-            f"&middot; <a href='/audit'>audit log</a> &middot; <a href='/logout'>log out</a></p>{table}")
+            f"&middot; <a href='/export.csv'>download CSV</a> &middot; <a href='/audit'>audit log</a> &middot; <a href='/logout'>log out</a></p>{table}")
     return render_template_string(PAGE, host=HOST, target=TARGET, body=body)
 
 @app.route("/audit")
@@ -110,6 +112,19 @@ def audit():
 def logout():
     session.clear()
     return redirect(url_for("login"))
+
+@app.route("/export.csv")
+@login_required
+def export_csv():
+    u = session["user"]
+    rows = visible_rows(u)  # same RBAC/ABAC rules as the home page
+    AUDIT.append((datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), u, f"export csv ({len(rows)} rows)"))
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["id", "name", "email", "region", "lifetime_value"])
+    writer.writerows(rows)
+    return Response(buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=customers.csv"})
 
 @app.route("/health")
 @app.route("/healthz")
