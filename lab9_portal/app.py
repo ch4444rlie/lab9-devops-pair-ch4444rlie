@@ -116,5 +116,12 @@ def logout():
 def healthz():
     return {"status": "ok", "host": HOST, "target": TARGET}
 
+@app.route("/version")
+def version():
+    return {
+        "sha": os.environ.get("GIT_SHA", "dev")[:7],
+        "built": os.environ.get("BUILD_TIME", ""),
+    }
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 8080)))
