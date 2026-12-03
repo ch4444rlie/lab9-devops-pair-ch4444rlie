@@ -21,6 +21,16 @@ def test_healthz_is_ok():
     assert r.get_json()["status"] == "ok"
 
 
+def test_version_reports_the_deployed_commit_and_build_time(monkeypatch):
+    monkeypatch.setenv("GIT_SHA", "abcdef1234567")
+    monkeypatch.setenv("BUILD_TIME", "2026-12-03T01:00:00Z")
+
+    response = client().get("/version")
+
+    assert response.status_code == 200
+    assert response.get_json() == {"sha": "abcdef1", "built": "2026-12-03T01:00:00Z"}
+
+
 def test_home_requires_login():
     r = client().get("/")
     assert r.status_code == 302 and "/login" in r.headers["Location"]
